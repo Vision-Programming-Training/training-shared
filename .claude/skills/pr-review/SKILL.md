@@ -17,9 +17,7 @@ description: GitHub の PR をレビューする。「#12 のレビューして�
 | frontend / フロント | `Vision-Programming-Training/training-frontend` |
 | shared / 共有 / db / guides | `Vision-Programming-Training/training-shared` |
 
-### ローカルのクローンの探し方
-
-人によってフォルダ構成が違うので、場所を決め打ちしない。リポジトリ名と同じ名前のフォルダを、作業ディレクトリ・その子・その親の兄弟の順に探し、`git -C <dir> remote get-url origin` が上の URL と一致するものをローカルのクローンとして使う（例: `./training-frontend`、`.`、`../training-frontend`）。見つからなければローカルは使わず、`gh` だけでレビューする。以下の `<local>` はこうして見つけたフォルダを指す。
+ファイルはすべて `gh` で GitHub から直接読む。ローカルのクローンは探さない・使わない（人によって置き場所やブランチが違い、PR の内容とずれるため）。
 
 - ユーザーがリポジトリを言っていればそれを使う。
 - 言っていなければ、3 つすべてで `gh pr view <番号> --repo <repo> --json number,title,state,updatedAt` を試す。
@@ -38,13 +36,18 @@ description: GitHub の PR をレビューする。「#12 のレビューして�
    gh pr checks <N> --repo <repo>   # CI がなければエラーになるが無視してよい
    ```
    差分が大きいときは `gh pr diff <N> --repo <repo> --name-only` で一覧を出し、ファイルごとに読む。
-3. **規約・背景の把握**: 対象リポジトリの `CLAUDE.md`、`CONTRIBUTING.md`、`README.md`、関連する `docs/` を読む。PR が課題（issue や training-shared の `guides/`・`plans/` の課題文）に紐づくなら、その要件も読む。ローカルにクローンがなければ `gh api repos/<repo>/contents/<path>` や `gh repo view <repo>` で読む。
-4. **周辺コードの確認**: 差分だけで判断できないときはローカルのクローンを読む（なければ `gh api repos/<repo>/contents/<path>?ref=<headRefName>` で読む）。ローカルのブランチは PR と違うことがあるので、作業ツリーは切り替えずに次で PR 側の内容を見る:
+3. **規約・背景の把握**: 対象リポジトリの `CLAUDE.md`、`CONTRIBUTING.md`、`README.md`、関連する `docs/` を読む。PR が課題（issue や training-shared の `guides/`・`plans/` の課題文）に紐づくなら、その要件も読む。読み方は次の手順 4 と同じ。
+4. **周辺コードの確認**: 差分だけで判断できないとき（呼び出し元・型定義・既存テストなど）は、PR のブランチ時点のファイルを読む。
    ```bash
-   git -C <local> fetch origin pull/<N>/head:refs/remotes/origin/pr/<N>
-   git -C <local> show origin/pr/<N>:<path>
+   # ファイルの中身（PR 側は ref に headRefName、変更前を見たいときは baseRefName）
+   gh api "repos/<repo>/contents/<path>?ref=<ref>" -H "Accept: application/vnd.github.raw"
+   # フォルダの中身の一覧
+   gh api "repos/<repo>/contents/<dir>?ref=<ref>" --jq '.[].path'
+   # リポジトリ全体のファイル一覧（どこに何があるか探すとき）
+   gh api "repos/<repo>/git/trees/<ref>?recursive=1" --jq '.tree[].path'
    ```
-   `git checkout` やブランチ切り替え、ビルド・テストの実行は、ユーザーが頼んだときだけ行う。
+   フォークからの PR で headRefName が対象リポジトリに無いときは、`gh pr view <N> --repo <repo> --json headRepositoryOwner,headRepository` でフォーク側のリポジトリを指定する。
+   ビルドやテストの実行はローカルでしかできないので、必要ならユーザーにそう伝えて判断を仰ぐ（勝手にクローンやチェックアウトをしない）。
 5. **レビュー**: 次の観点で見る。
    - 説明文に書かれた目的・変更内容と差分が一致しているか（書かれていない変更、書かれているのに無い変更）
    - バグ・境界条件・エラーハンドリング・セキュリティ（入力検証、SQL インジェクション、XSS、秘密情報のコミット）
