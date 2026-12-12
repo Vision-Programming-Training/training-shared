@@ -36,7 +36,27 @@ description: GitHub の PR をレビューする。「#12 のレビューして�
    gh pr checks <N> --repo <repo>   # CI がなければエラーになるが無視してよい
    ```
    差分が大きいときは `gh pr diff <N> --repo <repo> --name-only` で一覧を出し、ファイルごとに読む。
-3. **規約・背景の把握**: 対象リポジトリの `CLAUDE.md`、`CONTRIBUTING.md`、`README.md`、関連する `docs/` を読む。PR が課題（issue や training-shared の `guides/`・`plans/` の課題文）に紐づくなら、その要件も読む。読み方は次の手順 4 と同じ。
+3. **背景の把握（3 リポジトリすべて）**: PR がどのリポジトリのものでも、フロント・バックエンド・shared の背景を合わせて押さえてからレビューする。読み方は手順 4 と同じ（`gh api`）。PR のリポジトリは PR のブランチ（headRefName）、ほかの 2 つは `main` を読む。
+
+   **必ず読む**
+   | リポジトリ | ファイル | 何のために |
+   |---|---|---|
+   | training-shared | `README.md`、`plans/common/アプリ仕様.md`、`db/データモデル.md` | アプリ全体の仕様・データの形 |
+   | training-shared | `plans/common/課題カタログ.md`、`plans/frontend/課題カタログ-frontend.md` | 課題の一覧と狙い |
+   | training-frontend | `CLAUDE.md`、`README.md`、`.github/pull_request_template.md` | フロントの規約・構成・PR の書き方 |
+   | training-backend-csharp | `CLAUDE.md`、`CONTRIBUTING.md`、`README.md`、`.github/pull_request_template.md` | バックエンドの規約・構成・PR の書き方 |
+
+   **PR が課題に対応するとき**（タイトルの【F12】やブランチ名 `challenge/f12-okubo`・`challenge/a8-okubo` などから課題 ID を読み取る。不明ならカタログから内容で探す）
+   - 課題文: frontend は `guides/frontend/challenges/<ID>.md`、backend は `guides/backend/challenges/<ID>.md`（B2 なら `B2-EX.md` も）
+   - 仕込み内容（意図された不具合と直し方）: `plans/frontend/課題-仕込みdiff-frontend.md` / `plans/csharp/課題-仕込みdiff-csharp.md` の該当 ID の節。PR の修正が根本原因に当たっているか、症状だけ隠していないかの判断に使う
+   - 受講者ガイド: `guides/frontend/受講者ガイド-frontend.md` / `guides/backend/受講者ガイド-backend.md`（ブランチ・PR・完了条件のルール）
+
+   **必要に応じて読む**
+   - API やデータの形が絡む変更: `plans/csharp/仕様_csharp.md` と、相手側リポジトリの該当コード（バックエンドの PR ならフロントの `js/api.js` などの呼び出し側、フロントの PR ならバックエンドのコントローラー・DTO）を読み、両側の整合を確かめる
+   - バックエンドの設計・EF の書き方: `training-backend-csharp/docs/` の入門資料
+   - 用語や前提知識: shared の `web/Web基礎.md`、`db/SQLite基礎.md`
+
+   ファイル名は変わることがあるので、見つからなければ `git/trees` の一覧から探し直す。
 4. **周辺コードの確認**: 差分だけで判断できないとき（呼び出し元・型定義・既存テストなど）は、PR のブランチ時点のファイルを読む。
    ```bash
    # ファイルの中身（PR 側は ref に headRefName、変更前を見たいときは baseRefName）
@@ -50,10 +70,11 @@ description: GitHub の PR をレビューする。「#12 のレビューして�
    ビルドやテストの実行はローカルでしかできないので、必要ならユーザーにそう伝えて判断を仰ぐ（勝手にクローンやチェックアウトをしない）。
 5. **レビュー**: 次の観点で見る。
    - 説明文に書かれた目的・変更内容と差分が一致しているか（書かれていない変更、書かれているのに無い変更）
+   - 課題 PR なら、課題文の要件・完了条件を満たしているか、仕込まれた不具合の根本原因を直しているか（ただし仕込み diff の中身をそのまま指摘に書いて答えを明かさず、受講者が気づけるヒントの形で書く）
    - バグ・境界条件・エラーハンドリング・セキュリティ（入力検証、SQL インジェクション、XSS、秘密情報のコミット）
    - リポジトリの規約（CLAUDE.md / CONTRIBUTING.md）への準拠、命名、責務分割
    - テストの有無と妥当性
-   - フロントとバックエンドの API の整合（片方だけ変えていないか）
+   - フロントとバックエンドの API・データの整合（片方だけ変えていないか、アプリ仕様・データモデルと矛盾しないか）
    - 説明文自体の質（目的・動作確認方法・関連 issue が書かれているか）
 
 ## 出力形式（日本語）
