@@ -33,6 +33,14 @@ description: "「#12 のレビューして」「frontend の #5 見て」など 
    gh api "repos/<repo>/git/trees/<ref>?recursive=1" --jq '.tree[].path'   # 一覧・ファイルを探すとき
    ```
    ビルド・テストが必要ならユーザーに伝える（勝手にクローンしない）。
+5. パス変更の参照チェック（ファイル・フォルダの改名／移動／削除を含む PR のみ）:
+   - 変更を `gh api "repos/<repo>/pulls/<N>/files" --paginate --jq '.[] | select(.status=="renamed" or .status=="removed") | "\(.status) \(.previous_filename // .filename) -> \(.filename)"'` で洗い出す。
+   - 3 リポジトリを tarball で一時フォルダに取得し、旧パス・旧ファイル名・旧フォルダ名を grep する（PR のリポジトリは headRefName、他は main）。`gh search code` は日本語に弱いので使わない。
+     ```bash
+     d=$(mktemp -d); gh api repos/<repo>/tarball/<ref> | tar -xz -C "$d"; grep -rnI -e '<旧パス>' -e '<旧名>' "$d"
+     ```
+   - 対象: ドキュメント（`*.md`）、README・CLAUDE.md・PR テンプレート、`.claude/skills/`、リンクやパスを書いたコード・設定。相対リンク（`../` など）の切れも確認する。
+   - 直し漏れは `ファイル:行` と修正後のパスを付けて 🔴 で指摘する。PR 外のリポジトリの箇所は「別 PR で修正が必要」と明記する。
 
 ## 観点
 - 説明文と差分の一致
